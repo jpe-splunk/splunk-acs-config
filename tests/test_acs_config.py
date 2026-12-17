@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 
 import acs_config
 
@@ -603,7 +604,7 @@ class PushTests(ACSTestCase):
             requests.append(req)
             if "/api/v1/app/" in req.full_url:
                 return response(b"{}")
-            if "splunkbase.splunk.com" in req.full_url:
+            if urlsplit(req.full_url).hostname == "splunkbase.splunk.com":
                 return response(b"<session><id>session-id</id></session>")
             if req.get_method() == "GET":
                 reads[0] += 1
@@ -627,9 +628,9 @@ class PushTests(ACSTestCase):
         self.assertEqual(len(login), 1)
         self.assertEqual(login[0].data, b"username=user&password=password")
         installs = [req for req in requests
-                    if req.get_method() == "POST" and "admin.splunk.com" in req.full_url]
+                    if req.get_method() == "POST" and urlsplit(req.full_url).hostname == "admin.splunk.com"]
         updates = [req for req in requests
-                   if req.get_method() == "PATCH" and "admin.splunk.com" in req.full_url]
+                   if req.get_method() == "PATCH" and urlsplit(req.full_url).hostname == "admin.splunk.com"]
         install = next(req for req in installs if req.data == b"splunkbaseID=1234&version=1.0")
         self.assertEqual(updates[0].data, b"version=1.1")
         for req, license_url in ((install, "new-license"), (updates[0], "existing-license")):
