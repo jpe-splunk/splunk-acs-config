@@ -53,6 +53,9 @@ Plan and push skip an install or update when Splunkbase lists the app as archive
 Change `version` to upgrade or downgrade an app. Set `version = "latest"` to keep an app on its newest cloud-compatible
 release: plan and push read Splunkbase's public release list and use that exact version, and a pull keeps `"latest"`.
 
+If Splunkbase lists no cloud-compatible release for a `"latest"` app, plan and push log an error for that app, skip it,
+finish everything else, and end the run failed.
+
 ## Search head targets
 
 ACS app permissions apply to the targeted search head. Add one environment per search head for app permissions; each

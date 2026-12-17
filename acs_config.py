@@ -509,7 +509,14 @@ def type_changes(root, env, t, names=None):
             eff["version"] = latest_version(key, eff.get("id"))
         return eff
 
-    return [c for key in sorted(keys) for c in key_changes(t, key, wanted(key), live.get(key)) if not skip_app(c)]
+    def changes(key):
+        try:
+            return key_changes(t, key, wanted(key), live.get(key))
+        except ACSConfigError as err:  # one bad app must not stop the rest of the plan
+            error(str(err))
+            return []
+
+    return [c for key in sorted(keys) for c in changes(key) if not skip_app(c)]
 
 
 def skip_app(c):
@@ -856,7 +863,11 @@ def write_doc(root):
     store(root, root / "README.md", "\n".join(lines + sections).rstrip() + "\n")
 
 
+ERRORS = []
+
+
 def error(message):
+    ERRORS.append(message)
     print(color_line(pipeline_message("error", message)), file=sys.stderr)
 
 
@@ -896,6 +907,7 @@ def build_parser():
 
 
 def main(argv=None):
+    ERRORS.clear()
     args = build_parser().parse_args(argv)
     root = Path(args.dir)
     try:
@@ -927,7 +939,7 @@ def main(argv=None):
     except (ACSConfigError, OSError, ValueError, KeyError) as err:
         error(str(err))
         return 1
-    return 0
+    return 1 if ERRORS else 0
 
 
 if __name__ == "__main__":
