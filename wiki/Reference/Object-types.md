@@ -53,6 +53,9 @@ Plan and push skip an install or update when Splunkbase lists the app as archive
 Change `version` to upgrade or downgrade an app. Set `version = "latest"` to keep an app on its newest cloud-compatible
 release: plan and push read Splunkbase's public release list and use that exact version, and a pull keeps `"latest"`.
 
+If Splunkbase lists no cloud-compatible release for a `"latest"` app, plan and push log an error for that app, skip it,
+finish everything else, and end the run failed.
+
 ## Search head targets
 
 ACS app permissions apply to the targeted search head. Add one environment per search head for app permissions; each
@@ -68,5 +71,5 @@ deploy it with the app.
 - User records and ACS credentials are not object data.
 - App permissions do not create or delete apps.
 - The tool skips the built-in roles admin, apps, can_delete, list_users_roles, power, sc_admin, splunk-system-role,
-  tokens_auth and user, and every role that starts with ess_ (ES), is4s_ or itoa_ (ITSI). See
+  tokens_auth and user, and every role that starts with `ess_` (ES), `is4s_` or `itoa_` (ITSI). See
   [Built-in roles](/Troubleshooting/Built-in-roles).

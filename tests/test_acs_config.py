@@ -498,6 +498,21 @@ class PlanTests(ACSTestCase):
         self.run_cli(fake, "pull", "prod", "--types", "splunkbase-apps")
         self.assertEqual(self.read("objects/splunkbase-apps.toml")["my_app"]["version"], "latest")
 
+    def test_splunkbase_latest_without_cloud_release_is_an_error_and_planning_continues(self):
+        (self.root / "objects/splunkbase-apps.toml").write_text(
+            '[bad_app]\nid = "1234"\nversion = "latest"\n\n[good_app]\nid = "5678"\nversion = "1.1"\n')
+        fake = FakeACS({("GET", "/apps/victoria"): {"apps": [
+                            {"name": "bad_app", "splunkbaseID": "1234", "version": "1.0"},
+                            {"name": "good_app", "splunkbaseID": "5678", "version": "1.0"}]},
+                        ("GET", "https://splunkbase.splunk.com/api/v1/app/1234/release/"): json.dumps([
+                            {"name": "3.0", "cloud_compatible": False}]),
+                        ("GET", "https://splunkbase.splunk.com/api/v1/app/5678/"): "{}"})
+        code, out, err = self.run_cli(fake, "plan", "prod", "--types", "splunkbase-apps")
+        self.assertEqual(code, 1)
+        self.assertIn("bad_app", err)
+        self.assertIn('UPDATE splunkbase-apps/good_app version: "1.0" -> "1.1"', out)
+        self.assertNotIn("splunkbase-apps/bad_app", out)
+
     def test_splunkbase_license_is_read_from_splunkbase(self):
         sent = {}
 
