@@ -129,6 +129,10 @@ class ACSTimeout(ACSConfigError):
     """ACS did not answer in time. A write may still be running."""
 
 
+class NoCloudRelease(ACSConfigError):
+    """Splunkbase lists no cloud-compatible release for an app."""
+
+
 def env_value(name):
     value = os.environ.get(name, "")
     return "" if re.fullmatch(r"\$\([^)]*\)", value) else value
@@ -512,7 +516,7 @@ def type_changes(root, env, t, names=None):
     def changes(key):
         try:
             return key_changes(t, key, wanted(key), live.get(key))
-        except ACSConfigError as err:  # one bad app must not stop the rest of the plan
+        except NoCloudRelease as err:  # an app with no cloud-compatible release must not stop the rest of the plan
             error(str(err))
             return []
 
@@ -546,7 +550,7 @@ def latest_version(name, app_id):
     for release in json.loads(text):
         if release.get("cloud_compatible"):
             return release["name"]
-    raise ACSConfigError(f"splunkbase-apps/{name}: Splunkbase lists no cloud-compatible release")
+    raise NoCloudRelease(f"splunkbase-apps/{name}: Splunkbase lists no cloud-compatible release")
 
 
 def collect(root, env, types, names=None):
