@@ -49,6 +49,8 @@ class FakeACS:
             raise AssertionError(f"unexpected GET {path}")
         value = self.routes[(method, base)]
         value = value.next() if isinstance(value, Seq) else value
+        if isinstance(value, BaseException):
+            raise value
         return copy.deepcopy(value), 200
 
     def writes(self):
@@ -513,6 +515,20 @@ class PlanTests(ACSTestCase):
         self.assertIn("bad_app", err)
         self.assertIn('UPDATE splunkbase-apps/good_app version: "1.0" -> "1.1"', out)
         self.assertNotIn("splunkbase-apps/bad_app", out)
+
+    def test_splunkbase_lookup_failure_still_stops_the_plan(self):
+        (self.root / "objects/splunkbase-apps.toml").write_text(
+            '[bad_app]\nid = "1234"\nversion = "latest"\n\n[good_app]\nid = "5678"\nversion = "1.1"\n')
+        fake = FakeACS({("GET", "/apps/victoria"): {"apps": [
+                            {"name": "bad_app", "splunkbaseID": "1234", "version": "1.0"},
+                            {"name": "good_app", "splunkbaseID": "5678", "version": "1.0"}]},
+                        ("GET", "https://splunkbase.splunk.com/api/v1/app/1234/release/"):
+                            acs_config.ACSConfigError("HTTP 503 GET release list"),
+                        ("GET", "https://splunkbase.splunk.com/api/v1/app/5678/"): "{}"})
+        code, out, err = self.run_cli(fake, "plan", "prod", "--types", "splunkbase-apps")
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 503", err)
+        self.assertNotIn("UPDATE splunkbase-apps/good_app", out)
 
     def test_splunkbase_license_is_read_from_splunkbase(self):
         sent = {}
